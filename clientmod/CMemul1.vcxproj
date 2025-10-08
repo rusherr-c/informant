@@ -9,6 +9,10 @@
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="STATIC_LIB|Win32">
+      <Configuration>STATIC_LIB</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -20,6 +24,13 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='STATIC_LIB|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
@@ -27,7 +38,7 @@
     <CharacterSet>MultiByte</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
@@ -41,23 +52,27 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='STATIC_LIB|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
-    <IncludePath>hl2sdk\public;hl2sdk\common;hl2sdk\public\tier0;hl2sdk\public\tier1;hl2sdk\tier0;hl2sdk\tier1;hl2sdk\vgui2\vgui_controls;hl2sdk\game\shared;hl2sdk\game\client\hl2;hl2sdk\game\shared\hl2mp;hl2sdk\game\client;hl2sdk\public\mathlib;C:\ssd\boost_1_82_0\;$(IncludePath)</IncludePath>
+    <IncludePath>hl2sdk\public;hl2sdk\common;hl2sdk\public\tier0;hl2sdk\public\tier1;hl2sdk\tier0;hl2sdk\tier1;hl2sdk\vgui2\vgui_controls;hl2sdk\game\shared;hl2sdk\game\client\hl2;hl2sdk\game\shared\hl2mp;hl2sdk\game\client;hl2sdk\public\mathlib;$(IncludePath)</IncludePath>
     <LibraryPath>hl2sdk\;hl2sdk\lib;$(LibraryPath)</LibraryPath>
-    <OutDir>$(SolutionDir)lib\</OutDir>
-    <IntDir>$(Configuration)-intermediate\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='STATIC_LIB|Win32'">
+    <LinkIncremental>false</LinkIncremental>
+    <IncludePath>hl2sdk\public;hl2sdk\common;hl2sdk\public\tier0;hl2sdk\public\tier1;hl2sdk\tier0;hl2sdk\tier1;hl2sdk\vgui2\vgui_controls;hl2sdk\game\shared;hl2sdk\game\client\hl2;hl2sdk\game\shared\hl2mp;hl2sdk\game\client;hl2sdk\public\mathlib;$(IncludePath)</IncludePath>
+    <LibraryPath>hl2sdk\;hl2sdk\lib;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <IncludePath>hl2sdk\public;hl2sdk\common;hl2sdk\public\tier0;hl2sdk\public\tier1;hl2sdk\tier0;hl2sdk\tier1;hl2sdk\vgui2\vgui_controls;hl2sdk\game\shared;hl2sdk\game\client\hl2;hl2sdk\game\shared\hl2mp;hl2sdk\game\client;hl2sdk\public\mathlib;C:\ssd\boost_1_82_0\;$(IncludePath)</IncludePath>
     <LibraryPath>hl2sdk\;hl2sdk\lib;$(LibraryPath)</LibraryPath>
-    <OutDir>$(SolutionDir)lib\</OutDir>
-    <IntDir>$(Configuration)-intermediate\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
@@ -65,14 +80,36 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;CMEMUL1_EXPORTS;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;DEBUG%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;CMEMUL1_EXPORTS;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>false</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalOptions>
       </AdditionalOptions>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.\;.\hl2sdk\public;.\hl2sdk\common;.\hl2sdk\public\tier1</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='STATIC_LIB|Win32'">
+    <ClCompile>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;CMEMUL_STATIC;CMEMUL1_EXPORTS;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>false</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <AdditionalOptions>
+      </AdditionalOptions>
+      <Optimization>Disabled</Optimization>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -85,9 +122,6 @@
     <Lib>
       <AdditionalDependencies>
       </AdditionalDependencies>
-      <IgnoreSpecificDefaultLibraries>
-      </IgnoreSpecificDefaultLibraries>
-      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
     </Lib>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -103,7 +137,6 @@
       <AdditionalOptions>
       </AdditionalOptions>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.\;.\hl2sdk\public;.\hl2sdk\common;.\hl2sdk\public\tier1</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -113,13 +146,6 @@
       <EnableUAC>false</EnableUAC>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
-    <Lib>
-      <AdditionalDependencies>
-      </AdditionalDependencies>
-      <IgnoreSpecificDefaultLibraries>
-      </IgnoreSpecificDefaultLibraries>
-      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
-    </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
@@ -155,12 +181,10 @@
     <None Include="zlib-1.2.13\LICENSE" />
     <None Include="zlib-1.2.13\Makefile" />
     <None Include="zlib-1.2.13\Makefile.in" />
-    <None Include="zlib-1.2.13\make_vms.com" />
     <None Include="zlib-1.2.13\README" />
     <None Include="zlib-1.2.13\zconf.h.cmakein" />
     <None Include="zlib-1.2.13\zconf.h.in" />
     <None Include="zlib-1.2.13\zlib.3" />
-    <None Include="zlib-1.2.13\zlib.3.pdf" />
     <None Include="zlib-1.2.13\zlib.map" />
     <None Include="zlib-1.2.13\zlib.pc.cmakein" />
     <None Include="zlib-1.2.13\zlib.pc.in" />
@@ -206,6 +230,13 @@
   </ItemGroup>
   <ItemGroup>
     <Xml Include="zlib-1.2.13\treebuild.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Library Include="detours.lib" />
+    <Library Include="hl2sdk\lib\public\mathlib.lib" />
+    <Library Include="hl2sdk\lib\public\tier0.lib" />
+    <Library Include="hl2sdk\lib\public\tier1.lib" />
+    <Library Include="hl2sdk\lib\public\vstdlib.lib" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

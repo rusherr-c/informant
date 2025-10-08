@@ -1,13 +1,19 @@
-// dllmain.cpp : Defines the entry point for the DLL application.
-#define _CRT_SECURE_NO_WARNINGS
+
+#define _CRT_SECURE_NO_WARNINGS 
 #define DISCMSG
 //#define TIMEDACCESS 
 
 #include <Windows.h>
 #include <iostream>  
+#include <random>
 
 bool srcds = false; bool textmode = false;
 int (WINAPIV* __vsnprintf)(char*, size_t, const char*, va_list) = _vsnprintf;
+int (WINAPIV* __vswprintf)(
+	wchar_t* buffer,
+	const wchar_t* format,
+	va_list argptr
+	) = _vswprintf;
 
 #include <inetmessage.h>
 #include <inetchannelinfo.h>
@@ -31,28 +37,31 @@ class IVEngineClient;
 
 #include <GameUI/iGameConsole.h>
 
-#pragma comment(lib, "clientmod/detours.lib")
 #include "detours.h"
 #include "sigscan.h"
 
 #include "hash.h"
 #include "defs.h"
+#include "asciiart.h"
 
-//#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "clientmod/hl2sdk/lib/public/tier0.lib")
-#pragma comment(lib, "clientmod/hl2sdk/lib/public/tier1.lib")
-#pragma comment(lib, "clientmod/hl2sdk/lib/public/vstdlib.lib")
-#pragma comment(lib, "clientmod/hl2sdk/lib/public/mathlib.lib")
+#include "Emulators/Setti.h"
+#include "Public/StrUtils.h"
+#include "Public/RevSpoofer.h"
+#include "Public/Encryption/CRijndael.h"
+#include "Public/Encryption/SHA.h"
+#include "Emulators/RevEmu2013.h"
+
+#include <shlwapi.h>
+#pragma comment(lib, "Shlwapi.lib")
 
 using namespace std;
 
 #include <fstream>
-#include <iomanip>
 
-#include "asciiart.h"
 
 ofstream logfile;
 #ifdef DEBUG
+#include <iomanip>
 //#define printfdbg printf
 void printfdbg(const char* format, ...)
 {
@@ -76,43 +85,7 @@ HMODULE hMod = 0;
 ICvar* g_pCVar = nullptr;
 void* CUserMessages = nullptr;
 
-#include "Emulators/Setti.h"
-#include "Public/StrUtils.h"
-#include "Public/RevSpoofer.h"
-#include "Public/Encryption/CRijndael.h"
-#include "Public/Encryption/SHA.h"
-#include "Emulators/RevEmu2013.h"
-#include <time.h>
 
-#include <igameevents.h>
-
-//#define TIMEDACCESS 
-#ifdef TIMEDACCESS
-#include "TimedAccess.h"
-#include <WtsApi32.h>  
-HMODULE hModuleWtsapi32 = LoadLibrary("Wtsapi32.dll");
-
-typedef BOOL(*TypeSendMessageA) (HANDLE, DWORD, LPSTR, DWORD, LPSTR, DWORD, DWORD, DWORD, DWORD*, BOOL);
-TypeSendMessageA pWTSSendMessageA;
-VOID MessageBoxA_(LPCSTR Title, LPCSTR Text)
-{
-	DWORD response;
-
-	pWTSSendMessageA = (TypeSendMessageA)GetProcAddress(hModuleWtsapi32,
-		"WTSSendMessageA");
-
-	pWTSSendMessageA(WTS_CURRENT_SERVER_HANDLE,       // hServer
-		WTSGetActiveConsoleSessionId(),  // ID for the console seesion (1)
-		const_cast<LPSTR>(Title),        // MessageBox Caption
-		strlen(Title),                   // 
-		const_cast<LPSTR>(Text),         // MessageBox Text
-		strlen(Text),                    // 
-		MB_OK,                           // Buttons, etc
-		10,                              // Timeout period in seconds
-		&response,                       // What button was clicked (if bWait == TRUE)
-		FALSE);                          // bWait - Blocks until user click
-}
-#endif
 
 DWORD dwProcessMessages;
 DWORD dwPrepareSteamConnectResponse;
@@ -139,16 +112,12 @@ __forceinline static FuncType CallVFunction(void* ppClass, int index)
 {
 	int* pVTable = *(int**)ppClass;
 	int dwAddress = pVTable[index];
-	//printfdbg("vTable %x dwAddr(%x):%x\n", pVTable, index, dwAddress);
 	return (FuncType)(dwAddress);
 }
 
-#include <random>
 std::default_random_engine generator(time(0));
 std::uniform_int_distribution<uint32_t> distribution(1, MAXINT);
 std::uniform_int_distribution<uint32_t> friendsID(0xD000000, 0xDD00000);
-
-#include "Emulators/Setti.h"
 
 typedef bool(__thiscall* PrepareSteamConnectResponseFn)(void*, int, const char*, uint64, bool, const netadr_t&, bf_write&);
 bool __fastcall Hooked_PrepareSteamConnectResponse(DWORD* ecx, void* edx, int keySize, const char* encryptionKey, uint64 unGSSteamID, bool bGSSecure, const netadr_t& adr, bf_write& msg)
@@ -227,9 +196,7 @@ bool __fastcall Hooked_PrepareSteamConnectResponse(DWORD* ecx, void* edx, int ke
 		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00,
 		0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 	};
-	//msg.WriteBytes(staticEnd, sizeof(staticEnd));
 
-	//hexDump(0, msg.m_pData, msg.GetNumBytesWritten()); 
 	return true;
 }
 
@@ -255,6 +222,7 @@ bool __fastcall Hooked_PrepareSteamConnectResponse(DWORD* ecx, void* edx, int ke
 
 #define svc_GameEventList	30	// list of known games events and fields
 
+// netmsg packets (v2006)
 #define	svc_GameEvent		25	// global game event fired
 #define	net_Tick		3	 
 #define net_StringCmd 4
@@ -296,7 +264,6 @@ public:
 	virtual void    SetNetChannel(INetChannel* netchan) { m_NetChannel = netchan; }
 	virtual bool	Process() { Assert(0); return false; };	// no handler set
 
-	//protected:
 	bool				m_bReliable;	// true if message should be send reliable
 	INetChannel* m_NetChannel;	// netchannel this message is from/for
 };
@@ -341,7 +308,6 @@ public:
 
 	CUtlVector<cvar_t> m_ConVars;
 };
-//
 
 
 typedef enum
@@ -1072,9 +1038,9 @@ void __fastcall hkWriteListenEventList(CGameEventManager* _this, void* edx, int 
 #define SIGNONSTATE_CHANGELEVEL	7	// server is changing level, please wait
 
 
-void _fm_MD5UpdateString(MD5Context_t* ctx, std::string str)
+void _fMD5UpdateString(MD5Context_t* ctx, std::string str)
 {
-	_fm_MD5Update(ctx, (unsigned char*)(str.c_str()), str.length());
+	_fMD5Update(ctx, (unsigned char*)(str.c_str()), str.length());
 }
 
 void BinaryToReadable(unsigned char* in, size_t inlen, std::string& out)
@@ -1093,7 +1059,7 @@ void GenerateFriendsName(char* friendsName, size_t uMaxLength)
 	MD5Context_t ctx;
 	unsigned char digest[16];
 
-	_fm_MD5Init(&ctx);
+	_fMD5Init(&ctx);
 
 	ctx.buf[0] += 0x20;
 	ctx.buf[1] -= 0x12;
@@ -1105,9 +1071,9 @@ void GenerateFriendsName(char* friendsName, size_t uMaxLength)
 		_CM->PlayerSlot + 1, _CM->UserID, _CM->Map, _CM->Port, _CM->MaxPlayers, _CM->ServerCount, _CM->FriendsID);
 
 	printfdbg("Key %s\n", md5string);
-	_fm_MD5UpdateString(&ctx, md5string);
+	_fMD5UpdateString(&ctx, md5string);
 
-	_fm_MD5Final(digest, &ctx);
+	_fMD5Final(digest, &ctx);
 
 	for (size_t i = 0; i < sizeof(digest); i++)
 	{
@@ -1254,8 +1220,6 @@ bool __fastcall hkDispatchUserMessage(DWORD* this_, void* edx, int msg_type, bf_
 	return DispatchUserMessage(this_, msg_type, msg_data);
 }
 
-#include <shlwapi.h>
-#pragma comment(lib, "Shlwapi.lib")
 DWORD dwDownloadManager_Queue;
 typedef void(__thiscall* pDownloadManager_Queue)(DWORD* this_, char* Source, char* Str);
 void __fastcall hkDownloadManager_Queue(DWORD* this_, void* unk, char* baseURL, char* gamePath)
@@ -1470,10 +1434,8 @@ DWORD WINAPI HackThread(HMODULE hModule)
 #ifdef DEBUG
 	AllocConsole(); FILE* f; freopen_s(&f, "CONOUT$", "w", stdout); //freopen_s(&f, "CONIN$", "r", stdin);
 #else
-	AllocConsole(); FILE* f; freopen_s(&f, "CONOUT$", "w", stdout); //freopen_s(&f, "CONIN$", "r", stdin);
-	ShowWindow(GetConsoleWindow(), SW_HIDE);
+	AllocConsole(); FILE* f; freopen_s(&f, "CONOUT$", "w", stdout); ShowWindow(GetConsoleWindow(), SW_HIDE);
 #endif
-
 	TCHAR szExeFileName[MAX_PATH];
 	GetModuleFileName(NULL, szExeFileName, MAX_PATH);
 	string path = string(szExeFileName);
@@ -1491,12 +1453,9 @@ DWORD WINAPI HackThread(HMODULE hModule)
 	timer = compiletime + duration - curtime;
 	mStartedTime = chrono::system_clock::now();
 #endif
-	
+
 	printfdbg(XorStr("ClientMod 3 Emulator\nOriginal code: InFro, updated by Spy\nCredits to cssandroid & atryrkakiv\n"));
 	printfdbg("Compile time %s\n", __TIMESTAMP__);
-	//auto curtime = time(0);
-	//auto gmtm = gmtime(&curtime);
-	//printfdbg("Current time: %s\n", asctime(gmtm)); 
 	printfdbg("Project is free: https://github.com/0TheSpy/ClientMod3Emulator\n"); 
 
 	SigScan scan;
@@ -1509,42 +1468,38 @@ DWORD WINAPI HackThread(HMODULE hModule)
 		DWORD dwEngine = (DWORD)GetModuleHandleA("engine.dll");
 
 		IGameConsole* g_pGameConsole = (IGameConsole*)GetInterface(XorStr("gameui.dll"), XorStr("GameConsole003"));
-		printfdbg("g_pGameConsole %x\n", g_pGameConsole);
 		Color clr1 = Color(115, 0, 255, 255);
 		Color clr2 = Color(166, 0, 255, 255);
-		CallVFunction<IVEngineClient* (__thiscall*)(void*, char*)>(g_pEngineClient, 97)(g_pEngineClient, "clear");
-		
 		g_pGameConsole->ColorPrintf(clr1, clientmod_ascii::a1.c_str());
 		g_pGameConsole->ColorPrintf(clr2, clientmod_ascii::a2.c_str());
 		g_pGameConsole->ColorPrintf(clr1, clientmod_ascii::a3.c_str());
 		g_pGameConsole->ColorPrintf(clr2, clientmod_ascii::a4.c_str());
 		g_pGameConsole->ColorPrintf(clr1, clientmod_ascii::a5.c_str());
-		g_pGameConsole->Printf("\n");
-		g_pGameConsole->ColorPrintf(clr1, "Informant.WTF: ClientMod 3.0 Emulator\nOriginal code: ");
-		g_pGameConsole->ColorPrintf(clr2, "InFro");
+		g_pGameConsole->ColorPrintf(clr1, "ClientMod 3.0 Emulator\nOriginal code: ");
+		g_pGameConsole->ColorPrintf(clr2, "InFro, Spy");
 		g_pGameConsole->ColorPrintf(clr1, ", updated by ");
-		g_pGameConsole->ColorPrintf(clr2, "Spy\n");
+		g_pGameConsole->ColorPrintf(clr2, "RuSHeRR\n");
 		g_pGameConsole->ColorPrintf(clr1, "Credits to ");
 		g_pGameConsole->ColorPrintf(clr2, "cssandroid ");
 		g_pGameConsole->ColorPrintf(clr1, "and ");
 		g_pGameConsole->ColorPrintf(clr2, "atryrkakiv\n");
-		g_pGameConsole->ColorPrintf(clr1, "Builded on: ");
+		g_pGameConsole->ColorPrintf(clr1, "Compile time: ");
 		g_pGameConsole->ColorPrintf(clr2, __TIMESTAMP__);
 		//g_pGameConsole->ColorPrintf(clr1, "\nCurrent time: ");
 		//g_pGameConsole->ColorPrintf(clr2, asctime(gmtm));
 		g_pGameConsole->ColorPrintf(clr1, "\nProject's github: ");
-		g_pGameConsole->ColorPrintf(clr2, "https://github.com/0TheSpy/ClientMod3Emulator\n");
+		g_pGameConsole->ColorPrintf(clr2, "https://github.com/rusherr-c/clientmod-emulator\n");
 
-		g_pCVar = (ICvar*)GetInterface(XorStr("engine.dll"), XorStr("VEngineCvar003"));
+		g_pCVar = ((ICvar * (*)(void))GetProcAddress(GetModuleHandleA("vstdlib.dll"), "GetCVarIF"))();
 		printfdbg("g_pCVar %x\n", g_pCVar);
 
 		CallVFunction<IVEngineClient* (__thiscall*)(void*, char*)>(g_pEngineClient, 97)(g_pEngineClient, //g_pEngineClient->ExecuteClientCmd
-			"setinfo cm_steamid 1337; setinfo cm_steamid_random 1; setinfo cm_steamid_enabled 1; setinfo cm_enabled 1; setinfo cm_version \"3.0.0.9717\"; setinfo cm_drawspray 1; setinfo cm_forcemap \"\"; setinfo cm_fakeconnect 0; setinfo cm_log 0");
+			"setinfo cm_steamid 1337; setinfo cm_steamid_random 1; setinfo cm_steamid_enabled 1; setinfo cm_enabled 1; setinfo cm_version \"3.0.0.9135\"; setinfo cm_drawspray 1; setinfo cm_forcemap \"\"; setinfo cm_fakeconnect 0; setinfo cm_log 0");
 
-		//FCVAR_PROTECTED (537001984) (1 << 5)
+		//FCVAR_PROTECTED 
 		g_pCVar->FindVar("cm_steamid")->m_nFlags = 537001984;
 		g_pCVar->FindVar("cm_steamid_random")->m_nFlags = 537001984;
-		g_pCVar->FindVar("cm_steamid_enabled")->m_nFlags = 537001984;
+		g_pCVar->FindVar("cm_steamid_enabled")->m_nFlags = 537001984; 
 		g_pCVar->FindVar("cm_version")->m_nFlags = 537001984;
 		g_pCVar->FindVar("cm_enabled")->m_nFlags = 537001984;
 		g_pCVar->FindVar("cm_drawspray")->m_nFlags = 537001984;
@@ -1554,7 +1509,6 @@ DWORD WINAPI HackThread(HMODULE hModule)
 		g_pCVar->FindVar("cm_fakeconnect")->m_nFlags = 537001984;
 		g_pCVar->FindVar("cm_log")->m_nFlags = 537001984;
 		g_pCVar->FindVar("cm_fakeconnect")->m_pszHelpString = "Drop connection at signon state: (1 = CONNECTED, 2 = NEW, 3 = PRESPAWN, 4 = SPAWN, 5 = FULL).";
-
 
 		dwCvarSetValue = scan.FindPattern(XorStr("engine.dll"), XorStr("\x83\xec\xae\xa1\xae\xae\xae\xae\x33\xc4\x56\x89\x44\x24"), XorStr("xx?x????xxxxxx"));
 
@@ -1615,7 +1569,6 @@ DWORD WINAPI HackThread(HMODULE hModule)
 	}
 
 	char* cmdline = GetCommandLineA();
-#ifdef DEBUG
 	if (_tcsstr(cmdline, _T("-textmode")) != NULL) {
 		textmode = true;
 		CallVFunction<IVEngineClient* (__thiscall*)(void*, char*)>(g_pEngineClient, 97)(g_pEngineClient, //g_pEngineClient->ExecuteClientCmd
@@ -1625,7 +1578,6 @@ DWORD WINAPI HackThread(HMODULE hModule)
 		printfdbg("hl2 launched with -textmode\n");
 		CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)ConsoleInputThread, hModule, 0, nullptr);
 	}
-#endif
 
 	dwProcessMessages = scan.FindPattern(XorStr("engine.dll"), XorStr("\x83\xEC\x2C\x53\x55\x89\x4C\x24\x10"), XorStr("xxxxxxxxx"));
 	printfdbg("dwPrepareSteamConnectResponse %x\n", dwPrepareSteamConnectResponse);
@@ -1766,13 +1718,19 @@ DWORD WINAPI HackThread(HMODULE hModule)
 	return 0;
 }
 
-
-BOOL APIENTRY CMEMU_DllMain(HMODULE hModule,
-	DWORD  ul_reason_for_call,
+#ifdef CMEMUL_STATIC
+BOOL APIENTRY CMEMUL_Main(HMODULE hModule,
+	DWORD  dwReason,
 	LPVOID lpReserved
 )
+#else
+BOOL APIENTRY DllMain(HMODULE hModule,
+	DWORD  dwReason,
+	LPVOID lpReserved
+)
+#endif
 {
-	switch (ul_reason_for_call)
+	switch (dwReason)
 	{
 	case DLL_PROCESS_ATTACH:
 	{

@@ -4,12 +4,12 @@
 #include "imgui.h"
 
 // ClientMod emulator
-BOOL APIENTRY CMEMU_DllMain(HMODULE hModule,
+BOOL APIENTRY CMEMUL_Main(HMODULE hModule,
 	DWORD  ul_reason_for_call,
 	LPVOID lpReserved
 );
 void printfdbg(const char* format, ...);
-
+ 
 // globals
 static HMODULE g_dm_hmod;
 static LPVOID g_dm_lpreserved;
@@ -25,7 +25,7 @@ void Eject()
 }
 
 void EnableCMEMU() {
-	CMEMU_DllMain(g_dm_hmod, DLL_PROCESS_ATTACH, g_dm_lpreserved);
+	CMEMUL_Main(g_dm_hmod, DLL_PROCESS_ATTACH, g_dm_lpreserved);
 	
 }
 
