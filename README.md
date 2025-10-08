@@ -8,7 +8,7 @@ Open source dubmood based hack for CSS v34.
 > * Aimbot
 > * Triggerbot
 > * Removals
-> * Render features
+> * NoFlash & NoSmoke & NoRecoil
 > * ESP
 > * Anti-Aim
 > * Misc (bhop, autostrafe, etc)
